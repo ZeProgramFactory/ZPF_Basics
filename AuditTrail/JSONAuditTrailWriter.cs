@@ -182,7 +182,7 @@ namespace ZPF.AT
             }
 
             var records = new List<AuditTrail>();
-            string? line;
+            string line;
             while ((line = await reader.ReadLineAsync().ConfigureAwait(false)) != null)
             {
                if (!string.IsNullOrWhiteSpace(line))

@@ -19,10 +19,12 @@ namespace ZPF
          LastStatusCode = "";
          LastErrorMessage = "";
 
-         // Get the object used to communicate with the server.
-         FtpWebRequest request = (FtpWebRequest)WebRequest.Create($"ftp://{Server}/{FileName}");
+                   // Get the object used to communicate with the server.
+         #pragma warning disable SYSLIB0014
+                   FtpWebRequest request = (FtpWebRequest)WebRequest.Create($"ftp://{Server}/{FileName}");
+         #pragma warning restore SYSLIB0014
 
-         // This example assumes the FTP site uses anonymous logon.
+                   // This example assumes the FTP site uses anonymous logon.
          //request.Credentials = new NetworkCredential("anonymous", "janeDoe@contoso.com");
          request.Credentials = new NetworkCredential(Login, Pwd);
 
@@ -69,7 +71,9 @@ namespace ZPF
          LastErrorMessage = "";
 
          // Get the object used to communicate with the server.
-         FtpWebRequest request = (FtpWebRequest)WebRequest.Create($"ftp://{Server}/");
+         #pragma warning disable SYSLIB0014
+                   FtpWebRequest request = (FtpWebRequest)WebRequest.Create($"ftp://{Server}/");
+         #pragma warning restore SYSLIB0014
          request.Method = WebRequestMethods.Ftp.ListDirectoryDetails;
 
          // This example assumes the FTP site uses anonymous logon.
@@ -113,8 +117,10 @@ namespace ZPF
          LastErrorMessage = "";
 
          // Get the object used to communicate with the server.
-         FtpWebRequest request = (FtpWebRequest)WebRequest.Create($"ftp://{Server}/{FileName}");
-         request.Method = WebRequestMethods.Ftp.DownloadFile;
+         #pragma warning disable SYSLIB0014
+                   FtpWebRequest request = (FtpWebRequest)WebRequest.Create($"ftp://{Server}/{FileName}");
+         #pragma warning restore SYSLIB0014
+                   request.Method = WebRequestMethods.Ftp.DownloadFile;
 
          // This example assumes the FTP site uses anonymous logon.
          //request.Credentials = new NetworkCredential("anonymous", "janeDoe@contoso.com");

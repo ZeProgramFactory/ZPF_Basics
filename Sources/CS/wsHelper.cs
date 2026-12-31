@@ -359,10 +359,8 @@ namespace ZPF
 #if XF
             ZPF.XF.Basics.Current.FileIO.WriteStream(new System.IO.MemoryStream(byteArray), FilePath);
 #else
-            throw new NotImplementedException();
+             throw new NotImplementedException();
 #endif
-
-            return true;
          }
          catch (Exception ex)
          {
@@ -634,12 +632,10 @@ namespace ZPF
 #pragma warning disable CS8603 // Possible null reference return.
             return null;
 #pragma warning restore CS8603 // Possible null reference return.
-         };
+          };
+       }
 
-         return null;
-      }
-
-      public static async Task<string> wPost_String(Uri uri, string json, string basicAuth = "")
+       public static async Task<string> wPost_String(Uri uri, string json, string basicAuth = "")
       {
          LastError = "";
          LastData = "";

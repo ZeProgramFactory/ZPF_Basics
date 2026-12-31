@@ -100,6 +100,11 @@ public abstract class BaseViewModel<T> : ObservableObject where T : class
 
       public event EventHandler CanExecuteChanged;
 
+      public void RaiseCanExecuteChanged()
+      {
+         CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+      }
+
       //// System.Windows.Input - PresentationCore.dll
       //public event EventHandler CanExecuteChanged
       //{
