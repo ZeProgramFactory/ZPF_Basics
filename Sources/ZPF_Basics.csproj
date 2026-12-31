@@ -10,6 +10,7 @@
     <Company>ZPF (ME, CHM)</Company>
     <Description>Utility library for .NET Standard 2.0 and .NET 11</Description>
     <Copyright>Copyright 2017..2026</Copyright>
+    <PackageReleaseNotes>Multi-target netstandard2.0 and net11.0; resilient UTF-8 text and JSON audit writers; optional JSON Lines and async persistence.</PackageReleaseNotes>
     <PackageProjectUrl>https://github.com/ZeProgramFactory/ZPF_Basics</PackageProjectUrl>
     <RepositoryUrl>https://github.com/ZeProgramFactory/ZPF_Basics</RepositoryUrl>
     <RepositoryType>GIT</RepositoryType>

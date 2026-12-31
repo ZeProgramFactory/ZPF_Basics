@@ -1,16 +1,16 @@
 # ZPF_Basics
 
-Shared utility packages targeting .NET Standard 2.0 for broad compatibility and .NET 11 for current applications.
+.NET utility package targeting `.NET Standard 2.0` for broad compatibility and `.NET 11` for current applications.
 
 ## Features
- * Object, string, enumerable, and collection utilities
- * INI and string-list helpers in the separate `ZPF_TStrings` package
- * `ObservableObject` and `BaseViewModel<T>` MVVM helpers
- * Audit trail logging with text, JSON array, partial JSON, and JSON Lines writers
+
+- Object, string, enumerable, collection, database attribute, and regular-expression utilities
+- `ObservableObject`, `BaseViewModel<T>`, and `RelayCommand` MVVM helpers
+- Audit trail writers for text, full JSON, partial JSON, and append-friendly UTF-8 JSON Lines
 
 ## Audit trail
 
-`JSONAuditTrailWriter` keeps `FullJSON` as its default format and supports the existing `PartialJSON` format. For append-friendly storage, select `JSONLines`; each entry is written as one UTF-8 JSON record, avoiding a full-file rewrite for every log entry:
+`JSONAuditTrailWriter` uses `FullJSON` by default and also supports `PartialJSON`. Use `JSONLines` for append-friendly persistence:
 
 ```csharp
 var writer = new JSONAuditTrailWriter("audit.jsonl", JSONAuditTrailWriter.FileTypes.JSONLines);
@@ -18,13 +18,26 @@ AuditTrailViewModel.Current.Init(writer);
 await AuditTrailViewModel.Current.WriteAsync(new AuditTrail { Message = "Started" });
 ```
 
-The built-in text and JSON writers support `WriteAsync`; existing synchronous `IAuditTrailWriter` implementations remain compatible. Persistence and malformed-file errors are surfaced to the caller rather than silently discarded. `Clean()` applies the configured `MaxLines` retention limit.
+The built-in text and JSON writers implement `IAsyncAuditTrailWriter`. Existing implementations of `IAuditTrailWriter` remain compatible. Persistence and malformed-file errors are propagated to the caller.
 
-## Roadmap
-[ ] ...
+## Build and test
 
+```powershell
+dotnet restore Sources/ZPF_Basics.csproj
+dotnet build Sources/ZPF_Basics.csproj --configuration Release
+dotnet test ZPF_Basics_UT/ZPF_Basics_UT.csproj --configuration Release
+dotnet pack Sources/ZPF_Basics.csproj --configuration Release --no-build
+```
 
-## Changelog  
+## Changelog
+
+### Version 2.1.1.20 - 31/12/2026
+
+- Added `.NET 11` alongside `.NET Standard 2.0`.
+- Added async audit writes and UTF-8 JSON Lines persistence.
+- Added concurrent write protection and explicit persistence/error propagation.
+- Fixed `AuditTrail.FromHere` stack capture and legacy build warnings.
+
 ### Version 2.1.1.3 - 08/03/2025
 * Downgrade to .Net Standard 2.0 for compatibility with Xamarin.Forms, ...
 
