@@ -1,11 +1,24 @@
 # ZPF_Basics
-Basics for .Net ( .Net Standard 2.1 )
+
+Shared utility packages targeting .NET Standard 2.0 for broad compatibility and .NET 11 for current applications.
 
 ## Features
- * ObjectExtensions
- * StringExtensions
- * BaseViewModel class for an basic MVVM (Model View ViewModel) implemention
- * ...
+ * Object, string, enumerable, and collection utilities
+ * INI and string-list helpers in the separate `ZPF_TStrings` package
+ * `ObservableObject` and `BaseViewModel<T>` MVVM helpers
+ * Audit trail logging with text, JSON array, partial JSON, and JSON Lines writers
+
+## Audit trail
+
+`JSONAuditTrailWriter` keeps `FullJSON` as its default format and supports the existing `PartialJSON` format. For append-friendly storage, select `JSONLines`; each entry is written as one UTF-8 JSON record, avoiding a full-file rewrite for every log entry:
+
+```csharp
+var writer = new JSONAuditTrailWriter("audit.jsonl", JSONAuditTrailWriter.FileTypes.JSONLines);
+AuditTrailViewModel.Current.Init(writer);
+await AuditTrailViewModel.Current.WriteAsync(new AuditTrail { Message = "Started" });
+```
+
+The built-in text and JSON writers support `WriteAsync`; existing synchronous `IAuditTrailWriter` implementations remain compatible. Persistence and malformed-file errors are surfaced to the caller rather than silently discarded. `Clean()` applies the configured `MaxLines` retention limit.
 
 ## Roadmap
 [ ] ...

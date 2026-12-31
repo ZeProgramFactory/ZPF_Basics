@@ -6,7 +6,7 @@ namespace ZPF
    [TestClass]
    public class Basics_UT
    {
-      string input2 = "one" + Environment.NewLine + "two" + Environment.NewLine;
+      string input2 = "one" + Environment.NewLine + "two";
       string input3 = "one" + Environment.NewLine + "two" + Environment.NewLine + "three" + Environment.NewLine;
       string input4 = "one" + Environment.NewLine + "two" + Environment.NewLine + "three" + Environment.NewLine + "four" + Environment.NewLine;
 

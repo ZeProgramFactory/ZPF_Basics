@@ -3,20 +3,19 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace ZPF.AT
 {
-   public class FileAuditTrailWriter : IAuditTrailWriter
+   public class FileAuditTrailWriter : IAuditTrailWriter, IAsyncAuditTrailWriter
    {
+      private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
       private readonly string outputFile;
       private readonly bool DebugOutput;
+      private readonly SemaphoreSlim fileLock = new SemaphoreSlim(1, 1);
 
-      /// <summary>
-      /// 
-      /// </summary>
-      /// <param name="outputFile"></param>
-      /// <param name="DebugOutput">if or if not System.Diagnostics.Debug.WriteLine</param>
       public FileAuditTrailWriter(string outputFile, bool DebugOutput = true)
       {
          this.outputFile = outputFile ?? throw new ArgumentNullException(nameof(outputFile));
@@ -25,29 +24,25 @@ namespace ZPF.AT
 
       public void Clean(AuditTrailViewModel sender)
       {
+         if (sender == null) throw new ArgumentNullException(nameof(sender));
+
+         fileLock.Wait();
          try
          {
-            List<string> Lines = new List<string>();
+            if (!File.Exists(outputFile)) return;
 
-            Lines.AddRange(System.IO.File.ReadAllLines(outputFile));
-
-            while (Lines.Count > sender.MaxLines)
+            List<string> lines = new List<string>(File.ReadAllLines(outputFile, Utf8));
+            while (lines.Count > sender.MaxLines)
             {
-               Lines.RemoveAt(0);
-            };
+               lines.RemoveAt(0);
+            }
 
-            var text = string.Join(Environment.NewLine, Lines);
-            System.IO.File.WriteAllText(outputFile, text, System.Text.Encoding.ASCII);
+            File.WriteAllText(outputFile, string.Join(Environment.NewLine, lines), Utf8);
          }
-         catch (Exception ex)
+         finally
          {
-            Debug.WriteLine(ex.Message);
-
-            if (Debugger.IsAttached)
-            {
-               Debugger.Break();
-            };
-         };
+            fileLock.Release();
+         }
       }
 
       public ObservableCollection<AuditTrail> LoadAuditTrail(AuditTrailViewModel sender, bool Filtered = true, long MaxRecords = 500)
@@ -57,23 +52,53 @@ namespace ZPF.AT
 
       public void WriteLine(AuditTrailViewModel sender, AuditTrail message)
       {
+         if (sender == null) throw new ArgumentNullException(nameof(sender));
+         if (message == null) throw new ArgumentNullException(nameof(message));
+
+         string line = sender.FormatLine(message);
+         fileLock.Wait();
          try
          {
-            string Line = sender.FormatLine(message);
+            if (DebugOutput) Debug.WriteLine(line);
 
-            if (DebugOutput) System.Diagnostics.Debug.WriteLine(Line);
-
-            File.AppendAllLines(outputFile, new[] { Line });
-
-            if ((message.Level == ErrorLevel.Critical) && (string.IsNullOrEmpty(message.DataOut)))
+            var lines = new List<string> { line };
+            if (message.Level == ErrorLevel.Critical && !string.IsNullOrEmpty(message.DataOut))
             {
-               File.AppendAllLines(outputFile, new[] { message.DataOut + Environment.NewLine });
-            };
+               lines.Add(message.DataOut);
+            }
+            File.AppendAllLines(outputFile, lines, Utf8);
          }
-         catch (Exception ex)
+         finally
          {
-            System.Diagnostics.Debug.WriteLine("AuditTrailViewModel: " + ex.Message);
-         };
+            fileLock.Release();
+         }
+      }
+
+      public async Task WriteLineAsync(AuditTrailViewModel sender, AuditTrail message, CancellationToken cancellationToken = default(CancellationToken))
+      {
+         if (sender == null) throw new ArgumentNullException(nameof(sender));
+         if (message == null) throw new ArgumentNullException(nameof(message));
+
+         string line = sender.FormatLine(message);
+         await fileLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+         try
+         {
+            if (DebugOutput) Debug.WriteLine(line);
+
+            using (var stream = new FileStream(outputFile, FileMode.Append, FileAccess.Write, FileShare.Read, 4096, true))
+            using (var writer = new StreamWriter(stream, Utf8))
+            {
+               await writer.WriteLineAsync(line).ConfigureAwait(false);
+               if (message.Level == ErrorLevel.Critical && !string.IsNullOrEmpty(message.DataOut))
+               {
+                  await writer.WriteLineAsync(message.DataOut).ConfigureAwait(false);
+               }
+            }
+         }
+         finally
+         {
+            fileLock.Release();
+         }
       }
 
       public long Begin(AuditTrailViewModel sender, AuditTrail message)
@@ -84,8 +109,7 @@ namespace ZPF.AT
 
       public void End(AuditTrailViewModel sender, long parent, ErrorLevel errorLevel, string message, string dataOutType, string dataOut)
       {
-         AuditTrail at = new AuditTrail { Level = errorLevel, Message = message, DataOutType = dataOutType, DataOut = dataOut };
-         WriteLine(sender, at);
+         WriteLine(sender, new AuditTrail { Level = errorLevel, Message = message, DataOutType = dataOutType, DataOut = dataOut });
       }
    }
 }

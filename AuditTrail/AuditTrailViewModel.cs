@@ -2,6 +2,8 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace ZPF.AT;
 
@@ -138,6 +140,21 @@ public class AuditTrailViewModel : BaseViewModel<AuditTrailViewModel>
       LogsAdd(message);
 
       if (auditTrailWriter != null)
+      {
+         auditTrailWriter.WriteLine(this, message);
+      }
+   }
+
+   public async Task WriteAsync(AuditTrail message, CancellationToken cancellationToken = default(CancellationToken))
+   {
+      CompleteMessage(ref message);
+      LogsAdd(message);
+
+      if (auditTrailWriter is IAsyncAuditTrailWriter asyncWriter)
+      {
+         await asyncWriter.WriteLineAsync(this, message, cancellationToken).ConfigureAwait(false);
+      }
+      else if (auditTrailWriter != null)
       {
          auditTrailWriter.WriteLine(this, message);
       }

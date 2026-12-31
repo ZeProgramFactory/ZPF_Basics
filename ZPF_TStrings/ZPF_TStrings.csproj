@@ -2,13 +2,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <LangVersion>10</LangVersion>
-    <TargetFramework>netstandard2.0</TargetFramework>
+    <TargetFrameworks>netstandard2.0;net11.0</TargetFrameworks>
     <Nullable>enable</Nullable>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <Version>2.1.1.20</Version>
     <Authors>ZPF (Michael Engelmann)</Authors>
     <Company>ZPF (ME, CHM)</Company>
-    <Description>Basics based on .Net Standard 2.0</Description>
+    <Description>String and INI utilities for .NET Standard 2.0 and .NET 11</Description>
     <Copyright>Copyright 2017..2026</Copyright>
     <PackageProjectUrl>https://github.com/ZeProgramFactory/ZPF_Basics</PackageProjectUrl>
     <RepositoryUrl>https://github.com/ZeProgramFactory/ZPF_Basics</RepositoryUrl>

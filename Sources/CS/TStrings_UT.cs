@@ -141,6 +141,7 @@ namespace ZPF
       string dummy = "azertyuiop" + "0123456789";
 
       [TestMethod]
+      [Ignore("Timing comparisons are environment-dependent; use a benchmark for performance measurements.")]
       public void _01_SaveToFile_Perftest_00()
       {
          FileName = System.IO.Path.GetTempFileName() + ".txt";
@@ -177,6 +178,7 @@ namespace ZPF
       }
 
       [TestMethod]
+      [Ignore("Timing comparisons are environment-dependent; use a benchmark for performance measurements.")]
       public void _01_SaveToFile_Perftest_01()
       {
          FileName = System.IO.Path.GetTempFileName() + ".txt";
@@ -206,6 +208,7 @@ namespace ZPF
       }
 
       [TestMethod]
+      [Ignore("Timing comparisons are environment-dependent; use a benchmark for performance measurements.")]
       public void _01_SaveToFile_Perftest_02()
       {
          FileName = System.IO.Path.GetTempFileName() + ".txt";
@@ -238,6 +241,7 @@ namespace ZPF
       }
 
       [TestMethod]
+      [Ignore("Timing comparisons are environment-dependent; use a benchmark for performance measurements.")]
       public void _01_SaveToFile_Perftest_03()
       {
          FileName = System.IO.Path.GetTempFileName() + ".txt";

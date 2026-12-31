@@ -1,5 +1,6 @@
 # ZPF_TStrings
-Spit from Basics for .Net ( .Net Standard 2.1 )
+
+String and INI utilities targeting .NET Standard 2.0 for broad compatibility and .NET 11 for current applications.
 
 ## Features
  * Delphi like TIniFile (ini file management)

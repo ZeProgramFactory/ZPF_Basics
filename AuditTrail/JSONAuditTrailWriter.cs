@@ -1,201 +1,135 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
-using System.Linq;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace ZPF.AT
 {
-   public class JSONAuditTrailWriter : IAuditTrailWriter
+   public class JSONAuditTrailWriter : IAuditTrailWriter, IAsyncAuditTrailWriter
    {
-      private readonly string outputFile;
+      private static readonly ConcurrentDictionary<string, SemaphoreSlim> FileLocks = new ConcurrentDictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
+      private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
+      private static readonly JsonSerializerOptions SerializerOptions = new JsonSerializerOptions
+      {
+         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+      };
 
-      public enum FileTypes { FullJSON, PartialJSON }
+      private readonly string outputFile;
+      private readonly SemaphoreSlim fileLock;
+
+      public enum FileTypes { FullJSON, PartialJSON, JSONLines }
       private readonly FileTypes _FileType;
 
-      /// <summary>
-      /// 
-      /// </summary>
-      /// <param name="outputFile"></param>
-      /// <param name="DebugOutput">if or if not System.Diagnostics.Debug.WriteLine</param>
       public JSONAuditTrailWriter(string outputFile, FileTypes fileType = FileTypes.FullJSON)
       {
-         this.outputFile = outputFile ?? throw new ArgumentNullException(nameof(outputFile));
+         if (outputFile == null) throw new ArgumentNullException(nameof(outputFile));
+
+         this.outputFile = Path.GetFullPath(outputFile);
          this._FileType = fileType;
+         fileLock = FileLocks.GetOrAdd(this.outputFile, _ => new SemaphoreSlim(1, 1));
       }
 
       public void Clean(AuditTrailViewModel sender)
       {
-         string json = "";
+         if (sender == null) throw new ArgumentNullException(nameof(sender));
 
-         if (System.IO.File.Exists(outputFile))
-         {
-            json = File.ReadAllText(outputFile);
-         }
-         else
-         {
-            return;
-         };
-
-         if (_FileType == FileTypes.FullJSON)
-         {
-            // nothing to do
-         }
-         else
-         {
-            json = File.ReadAllText(outputFile);
-            json = json + "]";
-         };
-
+         fileLock.Wait();
          try
          {
-            var Lines = JsonSerializer.Deserialize<List<AuditTrail>>(json);
+            if (!File.Exists(outputFile)) return;
 
-            while (Lines.Count() > sender.MaxLines)
+            List<AuditTrail> records = ReadRecords();
+            while (records.Count > sender.MaxLines)
             {
-               Lines.RemoveAt(0);
-            };
-
-            json = JsonSerializer.Serialize(Lines);
-
-            if (_FileType == FileTypes.FullJSON)
-            {
+               records.RemoveAt(0);
             }
-            else
-            {
-               json = json.Substring(0, json.Length - 1);
-            };
 
-            File.WriteAllText(outputFile, json, System.Text.Encoding.ASCII);
+            SaveRecords(records);
          }
-         catch (Exception ex)
+         finally
          {
-            Debug.WriteLine(ex.Message);
-
-#if DEBUG
-            if (Debugger.IsAttached)
-            {
-               Debugger.Break();
-            };
-#endif
-         };
+            fileLock.Release();
+         }
       }
 
       public ObservableCollection<AuditTrail> LoadAuditTrail(AuditTrailViewModel sender, bool Filtered = true, long MaxRecords = 500)
       {
-         string json = "";
+         if (sender == null) throw new ArgumentNullException(nameof(sender));
+         if (MaxRecords < 0) throw new ArgumentOutOfRangeException(nameof(MaxRecords));
 
-         if (System.IO.File.Exists(outputFile))
-         {
-            json = File.ReadAllText(outputFile);
-         };
-
-
-         if (_FileType == FileTypes.FullJSON)
-         {
-            // nothing to do
-         }
-         else
-         {
-            json = File.ReadAllText(outputFile);
-            json = json + "]";
-         };
-
+         fileLock.Wait();
          try
          {
-            var lines = JsonSerializer.Deserialize<ObservableCollection<AuditTrail>>(json);
+            if (!File.Exists(outputFile)) return sender.Logs;
 
-            //ToDo: filter
-
-            while (lines.Count() > MaxRecords)
+            List<AuditTrail> records = ReadRecords();
+            while (records.Count > MaxRecords)
             {
-               lines.RemoveAt(0);
-            };
+               records.RemoveAt(0);
+            }
 
-            return lines;
+            return new ObservableCollection<AuditTrail>(records);
          }
-         catch (Exception ex)
+         finally
          {
-            Debug.WriteLine(ex.Message);
-
-#if DEBUG
-            if (Debugger.IsAttached)
-            {
-               Debugger.Break();
-            };
-#endif
-         };
-
-         return sender.Logs;
+            fileLock.Release();
+         }
       }
 
       public void WriteLine(AuditTrailViewModel sender, AuditTrail message)
       {
-         if (_FileType == FileTypes.FullJSON)
+         if (message == null) throw new ArgumentNullException(nameof(message));
+
+         fileLock.Wait();
+         try
          {
-            try
+            if (_FileType == FileTypes.JSONLines)
             {
-               string json = "";
-
-               if (System.IO.File.Exists(outputFile))
-               {
-                  json = File.ReadAllText(outputFile);
-               };
-
-               List<AuditTrail> lines = null;
-
-               if (string.IsNullOrEmpty(json))
-               {
-                  lines = new List<AuditTrail>();
-               }
-               else
-               {
-                  lines = JsonSerializer.Deserialize<List<AuditTrail>>(json);
-               };
-
-               lines.Add(message);
-
-               json = JsonSerializer.Serialize(lines, new JsonSerializerOptions { IgnoreNullValues = true });
-
-               File.WriteAllText(outputFile, json, System.Text.Encoding.ASCII);
+               File.AppendAllText(outputFile, JsonSerializer.Serialize(message, SerializerOptions) + Environment.NewLine, Utf8);
+               return;
             }
-            catch (Exception ex)
-            {
-               Debug.WriteLine(ex.Message);
 
-#if DEBUG
-               if (Debugger.IsAttached)
-               {
-                  Debugger.Break();
-               };
-#endif
-            };
+            List<AuditTrail> records = ReadRecords();
+            records.Add(message);
+            SaveRecords(records);
          }
-         else
+         finally
          {
-            try
-            {
-               string Line = JsonSerializer.Serialize(message, new JsonSerializerOptions
-               {
-                  IgnoreNullValues = true,
-               });
+            fileLock.Release();
+         }
+      }
 
-               if (System.IO.File.Exists(outputFile))
-               {
-                  File.AppendAllLines(outputFile, new[] { "," + Line });
-               }
-               else
-               {
-                  File.AppendAllLines(outputFile, new[] { "[" + Line });
-               };
-            }
-            catch (Exception ex)
+      public async Task WriteLineAsync(AuditTrailViewModel sender, AuditTrail message, CancellationToken cancellationToken = default(CancellationToken))
+      {
+         if (message == null) throw new ArgumentNullException(nameof(message));
+
+         await fileLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+         try
+         {
+            if (_FileType == FileTypes.JSONLines)
             {
-               System.Diagnostics.Debug.WriteLine("AuditTrailViewModel: " + ex.Message);
-            };
-         };
+               using (var stream = new FileStream(outputFile, FileMode.Append, FileAccess.Write, FileShare.Read, 4096, true))
+               using (var writer = new StreamWriter(stream, Utf8))
+               {
+                  await writer.WriteLineAsync(JsonSerializer.Serialize(message, SerializerOptions)).ConfigureAwait(false);
+               }
+               return;
+            }
+
+            List<AuditTrail> records = await ReadRecordsAsync().ConfigureAwait(false);
+            records.Add(message);
+            await SaveRecordsAsync(records).ConfigureAwait(false);
+         }
+         finally
+         {
+            fileLock.Release();
+         }
       }
 
       public long Begin(AuditTrailViewModel sender, AuditTrail message)
@@ -206,9 +140,94 @@ namespace ZPF.AT
 
       public void End(AuditTrailViewModel sender, long parent, ErrorLevel errorLevel, string message, string dataOutType, string dataOut)
       {
-         AuditTrail at = new AuditTrail { Level = errorLevel, Message = message, DataOutType = dataOutType, DataOut = dataOut };
-         WriteLine(sender, at);
+         WriteLine(sender, new AuditTrail { Level = errorLevel, Message = message, DataOutType = dataOutType, DataOut = dataOut });
       }
 
+      private List<AuditTrail> ReadRecords()
+      {
+         if (!File.Exists(outputFile)) return new List<AuditTrail>();
+
+         if (_FileType == FileTypes.JSONLines)
+         {
+            var records = new List<AuditTrail>();
+            foreach (string line in File.ReadAllLines(outputFile, Utf8))
+            {
+               if (!string.IsNullOrWhiteSpace(line))
+               {
+                  records.Add(DeserializeRecord(line));
+               }
+            }
+            return records;
+         }
+
+         string json = File.ReadAllText(outputFile, Utf8);
+         if (string.IsNullOrWhiteSpace(json)) return new List<AuditTrail>();
+         if (_FileType == FileTypes.PartialJSON && !json.TrimEnd().EndsWith("]", StringComparison.Ordinal)) json += "]";
+
+         return JsonSerializer.Deserialize<List<AuditTrail>>(json, SerializerOptions) ?? new List<AuditTrail>();
+      }
+
+      private async Task<List<AuditTrail>> ReadRecordsAsync()
+      {
+         if (!File.Exists(outputFile)) return new List<AuditTrail>();
+
+         using (var reader = new StreamReader(outputFile, Utf8))
+         {
+            if (_FileType != FileTypes.JSONLines)
+            {
+               string json = await reader.ReadToEndAsync().ConfigureAwait(false);
+               if (string.IsNullOrWhiteSpace(json)) return new List<AuditTrail>();
+               if (_FileType == FileTypes.PartialJSON && !json.TrimEnd().EndsWith("]", StringComparison.Ordinal)) json += "]";
+               return JsonSerializer.Deserialize<List<AuditTrail>>(json, SerializerOptions) ?? new List<AuditTrail>();
+            }
+
+            var records = new List<AuditTrail>();
+            string? line;
+            while ((line = await reader.ReadLineAsync().ConfigureAwait(false)) != null)
+            {
+               if (!string.IsNullOrWhiteSpace(line))
+               {
+                  records.Add(DeserializeRecord(line));
+               }
+            }
+            return records;
+         }
+      }
+
+      private static AuditTrail DeserializeRecord(string json)
+      {
+         return JsonSerializer.Deserialize<AuditTrail>(json, SerializerOptions)
+            ?? throw new JsonException("An audit trail record cannot be null.");
+      }
+
+      private void SaveRecords(List<AuditTrail> records)
+      {
+         File.WriteAllText(outputFile, GetSerializedRecords(records), Utf8);
+      }
+
+      private async Task SaveRecordsAsync(List<AuditTrail> records)
+      {
+         using (var writer = new StreamWriter(outputFile, false, Utf8))
+         {
+            await writer.WriteAsync(GetSerializedRecords(records)).ConfigureAwait(false);
+         }
+      }
+
+      private string GetSerializedRecords(List<AuditTrail> records)
+      {
+         if (_FileType == FileTypes.JSONLines)
+         {
+            if (records.Count == 0) return string.Empty;
+            var lines = new List<string>(records.Count);
+            foreach (AuditTrail record in records)
+            {
+               lines.Add(JsonSerializer.Serialize(record, SerializerOptions));
+            }
+            return string.Join(Environment.NewLine, lines) + Environment.NewLine;
+         }
+
+         string json = JsonSerializer.Serialize(records, SerializerOptions);
+         return _FileType == FileTypes.PartialJSON ? json.Substring(0, json.Length - 1) : json;
+      }
    }
 }

@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+      - name: Restore
+        run: |
+          dotnet restore ZPF_Basics_UT/ZPF_Basics_UT.csproj
+          dotnet restore Sources/ZPF_Basics.csproj
+          dotnet restore ZPF_TStrings/ZPF_TStrings.csproj
+      - name: Build all target frameworks
+        run: |
+          dotnet build Sources/ZPF_Basics.csproj --configuration Release --no-restore
+          dotnet build ZPF_TStrings/ZPF_TStrings.csproj --configuration Release --no-restore
+      - name: Test
+        run: dotnet test ZPF_Basics_UT/ZPF_Basics_UT.csproj --configuration Release --no-restore
+      - name: Pack libraries
+        run: |
+          dotnet pack Sources/ZPF_Basics.csproj --configuration Release --no-restore --no-build --output artifacts/packages
+          dotnet pack ZPF_TStrings/ZPF_TStrings.csproj --configuration Release --no-restore --no-build --output artifacts/packages
+      - name: Verify packages and target frameworks
+        run: |
+          test -f artifacts/packages/ZPF_Basics.2.1.1.20.nupkg
+          test -f artifacts/packages/ZPF_TStrings.2.1.1.20.nupkg
+          unzip -l artifacts/packages/ZPF_Basics.2.1.1.20.nupkg | grep -q 'lib/netstandard2.0/ZPF_Basics.dll'
+          unzip -l artifacts/packages/ZPF_Basics.2.1.1.20.nupkg | grep -q 'lib/net11.0/ZPF_Basics.dll'
+          unzip -l artifacts/packages/ZPF_TStrings.2.1.1.20.nupkg | grep -q 'lib/netstandard2.0/ZPF_TStrings.dll'
+          unzip -l artifacts/packages/ZPF_TStrings.2.1.1.20.nupkg | grep -q 'lib/net11.0/ZPF_TStrings.dll'

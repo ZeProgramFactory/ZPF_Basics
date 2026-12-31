@@ -260,14 +260,7 @@ LIMIT 100;
 
       public static AuditTrail FromHere(ErrorLevel errorLevel, string tag, string message)
       {
-         List<string> st = new List<string>();
-         st.Add(Environment.StackTrace);
-
-         var data = st[2];
-         if (string.IsNullOrEmpty(data))
-         {
-            data = Environment.StackTrace;
-         };
+         string data = new StackTrace(1, true).ToString();
 
          return new AuditTrail
          {
