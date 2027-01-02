@@ -31,7 +31,7 @@ dotnet pack Sources/ZPF_Basics.csproj --configuration Release --no-build
 
 ## Changelog
 
-### Version 2.1.1.20 - 31/12/2026
+### Version 2.1.1.21 - 31/12/2026
 
 - Added `.NET 11` alongside `.NET Standard 2.0`.
 - Added async audit writes and UTF-8 JSON Lines persistence.

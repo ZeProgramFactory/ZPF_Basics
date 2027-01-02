@@ -5,7 +5,7 @@
     <TargetFrameworks>netstandard2.0;net11.0</TargetFrameworks>
     <Nullable>disable</Nullable>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-    <Version>2.1.1.20</Version>
+    <Version>2.1.1.21</Version>
     <Authors>ZPF (Michael Engelmann)</Authors>
     <Company>ZPF (ME, CHM)</Company>
     <Description>Utility library for .NET Standard 2.0 and .NET 11</Description>
